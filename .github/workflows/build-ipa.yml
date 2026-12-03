@@ -1,0 +1,45 @@
+name: Build PLAN IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project PLAN.xcodeproj \
+            -scheme PLAN \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/PLAN.app Payload/
+          /usr/bin/zip -r PLAN-unsigned.ipa Payload
+          rm -rf Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PLAN-unsigned-IPA
+          path: PLAN-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
